@@ -220,16 +220,19 @@ async function loadVoiceSettings(){
   <button class="primary" id="saveVoiceRooms">저장</button> <button type="button" onclick="loadVoiceSettings()">새로고침</button><p id="voiceResult" aria-live="polite"></p>`;
   $('voiceGlobal').value=(result.globalOperatorIds||[]).join(', ');
   const renderStatus=status=>{
+   for(const room of status.knownRooms||[])choices.set(String(room.roomId),room.roomName);
+   for(const node of form.querySelectorAll('[data-voice-name]'))node.textContent=choices.get(node.dataset.voiceName)||node.dataset.voiceName;
+   for(const node of form.querySelectorAll('[data-voice-label]'))node.textContent=(choices.get(node.dataset.voiceLabel)||node.dataset.voiceLabel)+' · 추가 운영자 ID (선택)';
    $('voiceRoomBoard').innerHTML=voiceRoomBoard(status,choices);
    $('voiceConnection').textContent=status.online?'카카오톡 연결됨':status.authRefreshing?'카카오톡 인증 갱신 중':status.authRequired?'카카오톡 인증이 필요합니다. Host PC에서 npm run auth를 실행하세요.':'카카오톡 연결 대기 중';
    $('voiceReloadAuth').classList.toggle('hidden',!status.authRequired||status.online||status.authRefreshing);
   };
   const renderOperators=()=>{
    $('voiceSelectedCount').textContent='허용 방 선택 ('+selected.size+'개)';
-   $('voiceRoomOperators').innerHTML=[...selected].map(([id,ids])=>`<label>${esc(choices.get(id))} · 추가 운영자 ID (선택)<input data-voice-room="${esc(id)}" value="${esc(ids)}" placeholder="사용자 ID, 사용자 ID"></label>`).join('');
+   $('voiceRoomOperators').innerHTML=[...selected].map(([id,ids])=>`<label><span data-voice-label="${esc(id)}">${esc(choices.get(id))} · 추가 운영자 ID (선택)</span><input data-voice-room="${esc(id)}" value="${esc(ids)}" placeholder="사용자 ID, 사용자 ID"></label>`).join('');
    for(const input of $('voiceRoomOperators').querySelectorAll('input'))input.oninput=()=>selected.set(input.dataset.voiceRoom,input.value);
   };
-  $('voiceChoices').innerHTML=[...choices].map(([id,name])=>`<label><input type="checkbox" value="${esc(id)}" ${selected.has(id)?'checked':''}> ${esc(name)}</label>`).join('')||'<p>매크로에서 확인된 채팅방이 없습니다.</p>';
+  $('voiceChoices').innerHTML=[...choices].map(([id,name])=>`<label><input type="checkbox" value="${esc(id)}" ${selected.has(id)?'checked':''}> <span data-voice-name="${esc(id)}">${esc(name)}</span></label>`).join('')||'<p>매크로에서 확인된 채팅방이 없습니다.</p>';
   for(const checkbox of $('voiceChoices').querySelectorAll('input'))checkbox.onchange=()=>{
    if(checkbox.checked)selected.set(checkbox.value,'');else selected.delete(checkbox.value);
    renderOperators();
