@@ -175,13 +175,12 @@ async function deleteNotice(id){if(!confirm('이 공지사항을 삭제할까요
 
 async function voiceSettingsPage(){
  if(role!=='admin')return;
- const content=$('content');
- content.innerHTML='<div class="tile form"><p>보룸봇 설정 불러오는 중</p></div>';
+ const content=$('content');content.innerHTML='<div class="tile muted">보룸봇 설정을 불러오는 중입니다.</div>';
  try{
-  const {accounts}=await api('/api/status',{noCache:true});
-  if($('title').textContent!=='보룸봇 설정')return;
-  content.innerHTML='<div class="tile form"><label>봇 계정<select id="voiceAccount" onchange="loadVoiceSettings()">'+accounts.map(a=>'<option value="'+esc(a.key)+'">'+esc(a.displayName||a.key)+'</option>').join('')+'</select></label><div id="voiceForm" aria-live="polite"></div></div>';
-  if(accounts.length)await loadVoiceSettings();else $('voiceForm').textContent='연결된 봇 계정이 없습니다.';
+  const {accounts}=await api('/api/status',{noCache:true});if($('title').textContent!=='보룸봇 설정')return;
+  const preferred=accounts.find(a=>a.key==='main')||accounts.find(a=>/^main\s*bot$/i.test(a.displayName||''))||accounts[0];
+  content.innerHTML=`<div class="voice-settings"><div class="voice-heading"><div><div class="voice-eyebrow">VOICE ROOM</div><h2>보룸봇 설정</h2><p class="muted">봇 계정과 보이스룸 명령을 허용할 방을 관리하세요.</p></div></div><div class="tile voice-account-card"><label for="voiceAccount">봇 계정</label><select id="voiceAccount" onchange="loadVoiceSettings()">${accounts.map(a=>`<option value="${esc(a.key)}">${esc(a.displayName||a.key)}${a.online?' · 온라인':''}</option>`).join('')}</select><p class="muted">선택한 방의 방장·부방장이 보룸 명령을 사용할 수 있습니다.</p></div><div id="voiceForm" aria-live="polite"></div></div>`;
+  if(preferred){$('voiceAccount').value=preferred.key;await loadVoiceSettings();}else $('voiceForm').innerHTML='<div class="tile muted">연결된 봇 계정이 없습니다.</div>';
  }catch(e){if($('title').textContent==='보룸봇 설정')content.textContent=e.message;}
 }
 
@@ -200,69 +199,30 @@ function voiceRoomBoard(status, names){
 }
 
 async function loadVoiceSettings(){
- const account=$('voiceAccount').value,form=$('voiceForm');
- const current=()=>$('voiceForm')===form&&$('voiceAccount')?.value===account;
- const settingsUrl='/api/voice-settings?account='+encodeURIComponent(account);
- form.textContent='설정 불러오는 중';
+ if(role!=='admin')return;
+ const account=$('voiceAccount').value,form=$('voiceForm'),requestId=(window._voiceRequestId||0)+1;window._voiceRequestId=requestId;
+ const current=()=>$('voiceForm')===form&&$('voiceAccount')?.value===account&&window._voiceRequestId===requestId;
+ const settingsUrl='/api/voice-settings?account='+encodeURIComponent(account);form.innerHTML='<div class="tile muted">방 설정을 불러오는 중입니다.</div>';
  try{
-  const [result,knownRooms]=await Promise.all([
-   api(settingsUrl,{noCache:true}),api('/api/rooms?account='+encodeURIComponent(account),{noCache:true})
-  ]);
-  if(!current())return;
-  if(result.schemaVersion!==2){form.textContent='Host PC의 MACRO를 최신 통합판으로 업데이트하세요.';return;}
-  const selected=new Map(result.rooms.map(room=>[room.roomId,room.operatorIds.join(', ')]));
-  const choices=new Map(knownRooms.map(room=>[String(room.roomId),room.roomName]));
-  for(const id of selected.keys())if(!choices.has(id))choices.set(id,id);
-  form.innerHTML=`<div class="voice-status-panel"><h3>방별 상태</h3><div id="voiceRoomBoard" aria-live="polite"></div></div><p id="voiceConnection"></p><button type="button" id="voiceReloadAuth" class="hidden">저장된 인증 다시 확인</button>
-  <label>추가 총괄 운영자 ID · 선택<input id="voiceGlobal" placeholder="사용자 ID, 사용자 ID"></label>
-  <details class="voice-room-picker"><summary id="voiceSelectedCount">허용 방 선택</summary><div id="voiceChoices"></div></details>
-  <div id="voiceRoomOperators" class="voice-room-operators"></div>
-  <button class="primary" id="saveVoiceRooms">저장</button> <button type="button" onclick="loadVoiceSettings()">새로고침</button><p id="voiceResult" aria-live="polite"></p>`;
-  $('voiceGlobal').value=(result.globalOperatorIds||[]).join(', ');
-  const renderStatus=status=>{
-   for(const room of status.knownRooms||[])choices.set(String(room.roomId),room.roomName);
-   for(const node of form.querySelectorAll('[data-voice-name]'))node.textContent=choices.get(node.dataset.voiceName)||node.dataset.voiceName;
-   for(const node of form.querySelectorAll('[data-voice-label]'))node.textContent=(choices.get(node.dataset.voiceLabel)||node.dataset.voiceLabel)+' · 추가 운영자 ID (선택)';
-   $('voiceRoomBoard').innerHTML=voiceRoomBoard(status,choices);
-   $('voiceConnection').textContent=status.online?'카카오톡 연결됨':status.authRefreshing?'카카오톡 인증 갱신 중':status.authRequired?'카카오톡 인증이 필요합니다. Host PC에서 npm run auth를 실행하세요.':'카카오톡 연결 대기 중';
-   $('voiceReloadAuth').classList.toggle('hidden',!status.authRequired||status.online||status.authRefreshing);
-  };
-  const renderOperators=()=>{
-   $('voiceSelectedCount').textContent='허용 방 선택 ('+selected.size+'개)';
-   $('voiceRoomOperators').innerHTML=[...selected].map(([id,ids])=>`<label><span data-voice-label="${esc(id)}">${esc(choices.get(id))} · 추가 운영자 ID (선택)</span><input data-voice-room="${esc(id)}" value="${esc(ids)}" placeholder="사용자 ID, 사용자 ID"></label>`).join('');
-   for(const input of $('voiceRoomOperators').querySelectorAll('input'))input.oninput=()=>selected.set(input.dataset.voiceRoom,input.value);
-  };
-  $('voiceChoices').innerHTML=[...choices].map(([id,name])=>`<label><input type="checkbox" value="${esc(id)}" ${selected.has(id)?'checked':''}> <span data-voice-name="${esc(id)}">${esc(name)}</span></label>`).join('')||'<p>매크로에서 확인된 채팅방이 없습니다.</p>';
-  for(const checkbox of $('voiceChoices').querySelectorAll('input'))checkbox.onchange=()=>{
-   if(checkbox.checked)selected.set(checkbox.value,'');else selected.delete(checkbox.value);
-   renderOperators();
-  };
-  renderOperators();
-  renderStatus(result);
-  if(result.lastResult)$('voiceResult').textContent='최근 처리 결과 '+result.lastResult.status;
-  const statusNode=$('voiceConnection');
-  const poll=async()=>{
-   if(!current()||$('voiceConnection')!==statusNode)return;
-   try{const status=await api(settingsUrl,{noCache:true});if(current()&&$('voiceConnection')===statusNode)renderStatus(status);}catch{}
-   if(current()&&$('voiceConnection')===statusNode)setTimeout(poll,4000);
-  };
-  setTimeout(poll,4000);
-  $('voiceReloadAuth').onclick=async()=>{
-   try{await api(settingsUrl,{method:'POST'});if(current())$('voiceResult').textContent='저장된 인증으로 다시 연결하는 중입니다.';}
-   catch(e){if(current())$('voiceResult').textContent=e.message;}
-  };
-  const ids=value=>value.trim()?value.trim().split(/\s*,\s*/):[];
-  $('saveVoiceRooms').onclick=async()=>{
-   const button=$('saveVoiceRooms');button.disabled=true;
-   try{
-    const rooms=[...selected].map(([roomId,value])=>({roomId,operatorIds:ids(value)}));
-    const saved=await api(settingsUrl,{method:'PUT',body:JSON.stringify({rooms,globalOperatorIds:ids($('voiceGlobal').value)})});
-    if(current())$('voiceResult').textContent=saved.appliedRoomIds?'저장했습니다. 허용 방 '+saved.appliedRoomIds.length+'개.':'저장했습니다.';
-   }catch(e){if(current())$('voiceResult').textContent=e.message;}
-   finally{button.disabled=false;}
-  };
+  const[result,knownRooms]=await Promise.all([api(settingsUrl,{noCache:true}),api('/api/rooms?account='+encodeURIComponent(account),{noCache:true})]);
+  if(!current())return;if(result.schemaVersion!==2){form.innerHTML='<div class="tile muted">프로그램 업데이트가 필요합니다.</div>';return;}
+  const selected=new Set(result.rooms.map(r=>String(r.roomId))),savedIds=new Set(selected),choices=new Map(knownRooms.map(r=>[String(r.roomId),r.roomName]));
+  for(const id of selected)if(!choices.has(id))choices.set(id,id);
+  let filter='all',dirty=false,latest=result;
+  form.innerHTML=`<div class="tile voice-picker-card"><div class="voice-section-head"><div><h3>허용 방</h3><p class="muted">명령을 사용할 방을 선택하세요.</p></div><span class="voice-count" id="voiceSelectedCount"></span></div><div class="voice-picker-tools"><div class="voice-search"><span aria-hidden="true">⌕</span><input id="voiceRoomSearch" type="search" placeholder="방 이름으로 검색" aria-label="허용 방 검색" autocomplete="off"></div><div class="voice-filter" role="group" aria-label="방 목록 필터"><button type="button" id="voiceShowAll" aria-pressed="true">전체</button><button type="button" id="voiceShowSelected" aria-pressed="false">선택한 방</button></div></div><div class="voice-bulk"><span id="voiceVisibleCount" class="muted"></span><div><button type="button" id="voiceSelectVisible">검색 결과 선택</button><button type="button" id="voiceClearVisible">검색 결과 해제</button></div></div><div id="voiceChoices" class="voice-room-list"></div><div class="voice-save-bar"><span id="voiceDirtyState" class="muted">저장된 설정입니다.</span><div><button type="button" id="voiceRefresh">새로고침</button><button type="button" class="primary" id="saveVoiceRooms" disabled>변경사항 저장</button></div></div><p id="voiceResult" role="status"></p></div><div class="tile voice-status-card"><div class="voice-section-head"><div><h3>보이스룸 현황</h3><p class="muted">연결 상태와 다음 개설 시간을 확인하세요.</p></div><span id="voiceConnection" class="voice-connection"></span></div><button type="button" id="voiceReloadAuth" class="hidden">연결 다시 확인</button><div id="voiceSummary" class="voice-summary"></div><div id="voiceRoomBoard"></div></div>`;
+  const normalize=v=>String(v).normalize('NFKC').toLocaleLowerCase('ko');
+  const visible=()=>[...choices].filter(([id,name])=>(filter==='all'||selected.has(id))&&normalize(name+' '+id).includes(normalize($('voiceRoomSearch').value.trim()))).sort((a,b)=>a[1].localeCompare(b[1],'ko'));
+  function updateDirty(){dirty=selected.size!==savedIds.size||[...selected].some(id=>!savedIds.has(id));$('voiceDirtyState').textContent=dirty?'저장하지 않은 변경사항이 있습니다.':'저장된 설정입니다.';$('saveVoiceRooms').disabled=!dirty;$('voiceSelectedCount').textContent=selected.size+'개 선택';}
+  function renderChoices(){const focusId=$('voiceChoices').contains(document.activeElement)&&document.activeElement.type==='checkbox'?document.activeElement.value:null;const rows=visible();$('voiceChoices').innerHTML=rows.map(([id,name])=>`<label class="voice-room-option ${selected.has(id)?'is-selected':''}"><input type="checkbox" value="${esc(id)}" ${selected.has(id)?'checked':''}><span class="voice-room-text" data-voice-name="${esc(id)}">${esc(name)}</span><span class="voice-room-mark">${selected.has(id)?'선택됨':'선택'}</span></label>`).join('')||'<div class="voice-empty">'+($('voiceRoomSearch').value?'검색 결과가 없습니다.':filter==='selected'?'선택한 방이 없습니다.':'확인된 방이 없습니다.')+'</div>';$('voiceVisibleCount').textContent='전체 '+choices.size+'개 · 표시 '+rows.length+'개';$('voiceShowAll').setAttribute('aria-pressed',String(filter==='all'));$('voiceShowSelected').setAttribute('aria-pressed',String(filter==='selected'));$('voiceSelectVisible').disabled=!rows.length;$('voiceClearVisible').disabled=!rows.some(([id])=>selected.has(id));updateDirty();if(focusId){const boxes=[...$('voiceChoices').querySelectorAll('input')];(boxes.find(box=>box.value===focusId)||boxes[0]||$('voiceRoomSearch')).focus({preventScroll:true});}}
+  function renderStatus(status){latest=status;let renamed=false;for(const room of status.knownRooms||[]){const id=String(room.roomId);if(choices.get(id)!==room.roomName){choices.set(id,room.roomName);renamed=true;}}if(renamed)renderChoices();$('voiceRoomBoard').innerHTML=voiceRoomBoard(status,choices);$('voiceConnection').textContent=status.online?'● 온라인':status.authRefreshing?'인증 확인 중':status.authRequired?'인증 필요':'연결 대기';$('voiceConnection').classList.toggle('is-online',!!status.online);$('voiceReloadAuth').classList.toggle('hidden',!status.authRequired||status.online||status.authRefreshing);const statuses=status.roomStatuses||[];$('voiceSummary').innerHTML=`<span>허용 방 <b>${savedIds.size}</b></span><span>진행 중 <b>${statuses.filter(r=>r.state==='active').length}</b></span><span>재개설 대기 <b>${statuses.filter(r=>r.state==='waiting').length}</b></span>`;}
+  $('voiceChoices').onchange=event=>{const checkbox=event.target.closest('input[type=checkbox]');if(!checkbox)return;if(checkbox.checked&&selected.size>=100){$('voiceResult').textContent='허용 방은 최대 100개까지 선택할 수 있습니다.';}else{checkbox.checked?selected.add(checkbox.value):selected.delete(checkbox.value);}renderChoices();};
+  $('voiceRoomSearch').oninput=renderChoices;$('voiceShowAll').onclick=()=>{filter='all';renderChoices();};$('voiceShowSelected').onclick=()=>{filter='selected';renderChoices();};
+  $('voiceSelectVisible').onclick=()=>{const rows=visible();if(selected.size+rows.filter(([id])=>!selected.has(id)).length>100){$('voiceResult').textContent='최대 100개까지 선택할 수 있습니다. 검색 범위를 좁혀주세요.';return;}for(const[id]of rows)selected.add(id);renderChoices();};$('voiceClearVisible').onclick=()=>{for(const[id]of visible())selected.delete(id);renderChoices();};
+  $('voiceRefresh').onclick=async()=>{try{const rows=await api('/api/rooms/refresh',{method:'POST',body:JSON.stringify({account})});if(!current())return;for(const room of rows.rooms||[])choices.set(String(room.roomId),room.roomName);renderChoices();const status=await api(settingsUrl,{noCache:true});if(current()){renderStatus(status);$('voiceResult').textContent='방 목록을 갱신했습니다.';}}catch(e){if(current())$('voiceResult').textContent=e.message;}};
+  $('voiceReloadAuth').onclick=async()=>{try{await api(settingsUrl,{method:'POST'});if(current())$('voiceResult').textContent='계정 연결을 다시 확인하고 있습니다.';}catch(e){if(current())$('voiceResult').textContent=e.message;}};
+  $('saveVoiceRooms').onclick=async()=>{const button=$('saveVoiceRooms');button.disabled=true;try{const rooms=[...selected].map(roomId=>({roomId,operatorIds:[]}));const saved=await api(settingsUrl,{method:'PUT',body:JSON.stringify({rooms,globalOperatorIds:[]})});if(!current())return;savedIds.clear();for(const room of saved.rooms||rooms)savedIds.add(String(room.roomId));updateDirty();renderStatus({...latest,...saved});$('voiceResult').textContent='허용 방 '+savedIds.size+'개를 저장했습니다.';}catch(e){if(current()){$('voiceResult').textContent=e.message;updateDirty();}}};
+  renderChoices();renderStatus(result);const statusNode=$('voiceConnection');const poll=async()=>{if(!current()||$('voiceConnection')!==statusNode)return;try{const status=await api(settingsUrl,{noCache:true});if(current()&&$('voiceConnection')===statusNode)renderStatus(status);}catch{}if(current()&&$('voiceConnection')===statusNode)setTimeout(poll,4000);};setTimeout(poll,4000);
  }catch(e){if(current())form.textContent=e.message;}
 }
-
 
 async function clearAllChatHistory(){if(role!=='admin')return;if(!confirm('모든 봇 계정의 로컬 채팅기록을 전체 삭제할까요?\n삭제 후 복구할 수 없습니다. 카카오톡 원본 메시지, 로그인 정보, 매크로 설정과 신고 처리 기록은 유지됩니다.'))return;const button=document.getElementById('clearAllChatHistory');if(button)button.disabled=true;try{const result=await api('/api/admin/chat-history/clear',{method:'POST'});_botDetailData=null;alert('전체 채팅기록을 삭제했습니다. 계정별 최신 1,000개 제한은 계속 적용됩니다.');await adminPage();}catch(e){alert(e.message);if(button)button.disabled=false;}}
