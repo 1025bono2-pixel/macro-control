@@ -12,15 +12,6 @@ const percent = new Intl.NumberFormat('ko-KR', {maximumFractionDigits: 2});
 const byId = id => document.getElementById(id);
 const button = byId('refresh');
 
-function formatConnected(ms) {
-  const seconds = Math.floor(ms / 1000);
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor(seconds % 3600 / 60);
-  if (hours) return hours + '시간 ' + minutes + '분';
-  if (minutes) return minutes + '분 ' + seconds % 60 + '초';
-  return seconds + '초';
-}
-
 function showMetric(id, status, stability) {
   const [label, tone] = labels[status] || labels.unknown;
   byId(id).textContent = label;
@@ -31,9 +22,6 @@ function showMetric(id, status, stability) {
   rate.textContent = hasRate ? percent.format(value) : '—';
   rate.nextElementSibling.hidden = !hasRate;
   byId(id + '-gauge').style.setProperty('--rate', hasRate ? value + '%' : '0%');
-  byId(id + '-samples').textContent = Number.isFinite(stability?.connectedMs)
-    ? formatConnected(stability.connectedMs) + '째 연결 중'
-    : hasRate ? '연결 중단 상태' : '연결 상태 확인 불가';
 }
 
 function paint(snapshot) {
