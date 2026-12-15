@@ -24,5 +24,5 @@ The bot account suspension label is for confirmed suspensions. Set the relevant 
 are shown separately because an expired or rejected session does not establish a suspension.
 
 The public page shows the current connection condition and continuous observed connection time.
-The stability percentage increases with the current continuous connection and reaches 100% after five minutes. The host publisher sends only aggregate
+The stability percentage increases with the current continuous connection and reaches 100% after five minutes. Short connection interruptions up to 30 seconds preserve progress after reconnection. The host publisher sends only aggregate
 bot health and the most recent observed reconnect timestamps.

@@ -56,9 +56,10 @@ async function refresh(manual = false) {
   const controller = new AbortController();
   pending = controller;
   if (manual) button.setAttribute('aria-busy', 'true');
+  const timeout = setTimeout(() => controller.abort(), 3500);
   try {
     const response = await fetch('/api/public/voice-status', {
-      cache: 'no-store', signal: AbortSignal.any([controller.signal, AbortSignal.timeout(4000)])
+      cache: 'no-store', signal: controller.signal
     });
     if (!response.ok) throw new Error();
     const data = await response.json();
@@ -69,6 +70,7 @@ async function refresh(manual = false) {
     byId('summary').textContent = '상태 서버에 연결할 수 없습니다';
     byId('checked').textContent = '잠시 후 연결 상태를 다시 확인합니다.';
   } finally {
+    clearTimeout(timeout);
     if (pending === controller) {
       pending = undefined;
       button.removeAttribute('aria-busy');
@@ -78,4 +80,4 @@ async function refresh(manual = false) {
 button.addEventListener('click', () => void refresh(true));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
 void refresh();
-setInterval(() => { if (!document.hidden) void refresh(); }, 5000);
+setInterval(() => { if (!document.hidden) void refresh(); }, 2000);

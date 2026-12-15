@@ -62,7 +62,7 @@ async function main() {
       failed = true;
       if (process.argv.includes('--once')) process.exitCode = 1;
     }
-    if (!process.argv.includes('--once')) await new Promise(resolve => setTimeout(resolve, 5000));
+    if (!process.argv.includes('--once')) await new Promise(resolve => setTimeout(resolve, 2000));
   } while (!process.argv.includes('--once'));
 }
 main().catch(error => {console.error(error.message); process.exitCode = 1;});

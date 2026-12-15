@@ -1,3 +1,8 @@
+@property --rate {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
 :root {
   color-scheme: light;
   font-family: system-ui, "Malgun Gothic", sans-serif;
@@ -53,6 +58,7 @@ button[aria-busy="true"] .refresh-icon { animation: turn .7s linear infinite; }
   --rate: 0%; width: clamp(112px, 22vw, 160px); aspect-ratio: 1; margin: 25px auto 13px;
   display: grid; place-items: center; border-radius: 50%;
   background: conic-gradient(var(--ring) var(--rate), #e3ebf3 0);
+  transition: --rate 550ms cubic-bezier(.22,.61,.36,1);
 }
 .gauge-value {
   width: 85%; aspect-ratio: 1; border-radius: 50%; background: #fbfcfe;
@@ -71,4 +77,7 @@ button[aria-busy="true"] .refresh-icon { animation: turn .7s linear infinite; }
   .metric-head { flex-direction: column; align-items: flex-start; gap: 3px; }
   .gauge { margin-top: 16px; width: min(100%, 116px); }
 }
-@media (prefers-reduced-motion: reduce) { .refresh-icon { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+  .refresh-icon { animation: none !important; }
+  .gauge { transition: none; }
+}
