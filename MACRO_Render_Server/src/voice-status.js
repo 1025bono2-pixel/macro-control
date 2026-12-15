@@ -2,75 +2,71 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const statuses = ['operational', 'interrupted', 'auth_required', 'suspended', 'unknown'];
-const accountIssues = new Set(['auth_required', 'suspended']);
-const roomStatuses = new Set(['room_ended', 'operational']);
-const maxHistory = 100;
+const statuses = new Set(['operational', 'interrupted', 'auth_required', 'suspended', 'unknown']);
+const sampleInterval = 30000;
+const windowMs = 24 * 60 * 60 * 1000;
 
 function createMonitor(file, now = Date.now) {
-  let data = { lastSeenAt: null, host: 'unknown', bot: 'unknown', botIncident: null, history: [] };
+  let samples = [];
   try {
     const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-    data = {...data, ...saved};
-    if (saved.version !== 2) {
-      data.history = data.history.filter(entry => entry.component !== 'bot' || accountIssues.has(entry.status));
-    }
-  } catch (error) { if (error.code !== 'ENOENT') console.error('[STATUS] Unable to read history'); }
-  let observed = false;
+    if (Array.isArray(saved.samples)) samples = saved.samples;
+  } catch (error) { if (error.code !== 'ENOENT') console.error('[STATUS] Unable to read availability data'); }
+  let host = 'unknown';
+  let bot = 'unknown';
+  let lastSeenAt = null;
 
-  function save() {
-    try {
-      fs.mkdirSync(path.dirname(file), {recursive: true});
-      fs.writeFileSync(file + '.tmp', JSON.stringify({...data, version: 2}), {mode: 0o600});
-      fs.renameSync(file + '.tmp', file);
-    } catch { console.error('[STATUS] Unable to save history'); }
+  function current(at) {
+    const fresh = lastSeenAt !== null && at - lastSeenAt < 45000;
+    return {host, bot: host === 'operational' && fresh ? bot : 'unknown', lastCheckedAt: lastSeenAt};
   }
 
-  function record(component, status, at) {
-    if (data.history.some(entry => entry.component === component && entry.status === status && entry.at === at)) return;
-    data.history = [...data.history, {component, status, at}]
-      .sort((a, b) => b.at - a.at).slice(0, maxHistory);
+  function summarize(key, cutoff) {
+    let checks = 0;
+    let healthy = 0;
+    for (const row of samples) {
+      if (row.at < cutoff || typeof row[key] !== 'boolean') continue;
+      checks++;
+      if (row[key]) healthy++;
+    }
+    return {checks, percent: checks ? Math.round(healthy / checks * 10000) / 100 : null};
+  }
+
+  function sample() {
+    const at = now();
+    if (Math.floor(samples.at(-1)?.at / sampleInterval) === Math.floor(at / sampleInterval)) return;
+    const state = current(at);
+    if (state.host === 'unknown' && state.bot === 'unknown') return;
+    const row = {at};
+    if (state.host !== 'unknown') row.host = state.host === 'operational';
+    if (state.bot !== 'unknown') row.bot = state.bot === 'operational';
+    samples = [...samples.filter(item => item.at >= at - windowMs), row];
+    try {
+      fs.mkdirSync(path.dirname(file), {recursive: true});
+      fs.writeFileSync(file + '.tmp', JSON.stringify({samples}), {mode: 0o600});
+      fs.renameSync(file + '.tmp', file);
+    } catch { console.error('[STATUS] Unable to save availability data'); }
   }
 
   return {
+    sample,
     observeHost(connected) {
-      observed = true;
-      const status = connected ? 'operational' : 'hosting_error';
-      if (data.host === status) return;
-      if (data.host !== 'unknown' || !connected) record('host', status, now());
-      data.host = status;
-      save();
+      host = connected ? 'operational' : 'hosting_error';
     },
     ingest(input) {
-      if (!input || !statuses.includes(input.bot)) return false;
-      if (input.version !== 2 && data.publisherVersion === 2) return true;
-      const at = now();
-      data.publisherVersion = input.version === 2 ? 2 : 1;
-      data.lastSeenAt = at;
-      if (input.version === 2 && Array.isArray(input.roomEvents)) {
-        for (const event of input.roomEvents.slice(0, 20)) {
-          if (roomStatuses.has(event?.status) && Number.isSafeInteger(event.at) &&
-              event.at >= at - 86400000 && event.at <= at + 5000) record('room', event.status, event.at);
-        }
-      }
-      if (accountIssues.has(input.bot) && data.botIncident !== input.bot) {
-        record('bot', input.bot, at);
-        data.botIncident = input.bot;
-      }
-      if (input.bot === 'operational' && data.botIncident) {
-        record('bot', 'operational', at);
-        data.botIncident = null;
-      }
-      data.bot = input.bot;
-      save();
+      if (!statuses.has(input?.bot)) return false;
+      bot = input.bot;
+      lastSeenAt = now();
+      if (!samples.length) sample();
       return true;
     },
     snapshot() {
-      const fresh = Boolean(data.lastSeenAt && now() - data.lastSeenAt < 45000);
-      return {host: observed ? data.host : 'unknown',
-        bot: observed && data.host === 'operational' && fresh ? data.bot : 'unknown',
-        lastCheckedAt: data.lastSeenAt, history: data.history};
+      const at = now();
+      return {...current(at), availability: {
+        host: summarize('host', at - windowMs),
+        bot: summarize('bot', at - windowMs)
+      }};
     }
   };
 }
-module.exports = {createMonitor};
+module.exports = {createMonitor, sampleInterval};

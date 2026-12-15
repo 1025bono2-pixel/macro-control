@@ -23,9 +23,7 @@ The bot account suspension label is for confirmed suspensions. Set the relevant 
 `{"account-key":"suspended"}`. Remove that entry after account recovery. Authentication failures
 are shown separately because an expired or rejected session does not establish a suspension.
 
-The Render instance keeps the latest 100 transitions in data/voice-status.json. For retention
-across Render instance replacements, attach a persistent Render disk and set
-VOICE_STATUS_HISTORY_FILE to an absolute path on that disk.
-
-Transient bot reconnects are excluded from public history. Confirmed unexpected voice room
-terminations and subsequent successful openings are recorded from the host voice archive.
+The public page displays current health and availability measured in 30-second samples over the
+last 24 hours. Unknown observations are excluded for each component. The counters persist in
+data/voice-availability.json by default. Set VOICE_STATUS_AVAILABILITY_FILE to a path on a
+persistent Render disk to retain measurements across instance replacements.
