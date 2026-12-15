@@ -35,6 +35,12 @@ function paint(snapshot) {
     byId('checked').textContent = '최근 봇 확인 기록 없음';
   }
   for (const id of ['host', 'bot']) showMetric(id, snapshot[id], snapshot.stability?.[id]);
+  const suspension = byId('suspension');
+  const [text, color] = snapshot.bot === 'suspended' ? ['정지 확인', 'bad']
+    : snapshot.bot === 'operational' ? ['확인된 정지 없음', 'good']
+    : ['확인 불가', 'neutral'];
+  suspension.textContent = text;
+  suspension.dataset.tone = color;
 }
 
 let pending;

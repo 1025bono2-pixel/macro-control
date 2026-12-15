@@ -51,6 +51,13 @@ button[aria-busy="true"] .refresh-icon { animation: turn .7s linear infinite; }
 .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .metric { --ring: #4379ce; background: #fbfcfe; border: 1px solid var(--rule); border-radius: 14px; padding: 18px 22px 20px; }
 .metric.voice { --ring: #13856b; }
+.account-status {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-top: 12px; padding: 14px 22px; background: #fbfcfe;
+  border: 1px solid var(--rule); border-radius: 12px;
+}
+.account-status h3 { font-size: .9rem; font-weight: 700; }
+
 .metric h3 { font-size: .98rem; letter-spacing: -.025em; }
 .status { color: var(--accent, var(--muted)); font-size: .8rem; font-weight: 700; text-align: right; }
 .gauge {
