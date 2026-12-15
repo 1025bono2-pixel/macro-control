@@ -1,6 +1,7 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
+const {roomEvents} = require('./voice-room-events.cjs');
 
 const secret = process.env.MACRO_HOST_SECRET;
 const token = process.env.MACRO_TOKEN;
@@ -15,7 +16,7 @@ function read(file, fallback) {
 }
 
 async function publish() {
-  let snapshot = {bot: 'unknown'};
+  let snapshot = {version: 2, bot: 'unknown'};
   try {
     const config = read('voice-bot.json', {});
     const overrides = read('voice-status-overrides.json', {});
@@ -28,13 +29,14 @@ async function publish() {
       const saved = config[key];
       return (Array.isArray(saved) ? saved : saved?.rooms)?.length;
     });
+    const files = bots.map(({key}) => path.join(dir, 'accounts', key.replace(/[^a-zA-Z0-9._-]/g, '_'), 'logs', 'voice.jsonl'));
     snapshot = {
+      version: 2,
       bot: bots.some(bot => Object.hasOwn(overrides, bot.key) && overrides[bot.key] === 'suspended') ? 'suspended'
         : bots.some(bot => bot.authRequired) ? 'auth_required'
         : bots.some(bot => !bot.online) ? 'interrupted'
         : bots.length ? 'operational' : 'unknown',
-      interruptions: bots.map(bot => [Date.parse(bot.lastDisconnectedAt), Date.parse(bot.lastReadyAt)])
-        .filter(([start, end]) => start && end > start).slice(0, 20)
+      roomEvents: roomEvents(files)
     };
   } catch { /* Report the observation failure without exposing account data. */ }
   const result = await fetch(remote + '/internal/voice-status', {

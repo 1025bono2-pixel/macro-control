@@ -55,7 +55,7 @@ app.post('/internal/voice-status',(req,res,next)=>{
  const expected=Buffer.from('Bearer '+HOST_SECRET);
  if(!HOST_SECRET||supplied.length!==expected.length||!crypto.timingSafeEqual(supplied,expected))return res.sendStatus(401);
  next();
-},express.json({limit:'1kb'}),(req,res)=>res.sendStatus(statusMonitor.ingest(req.body)?204:400));
+},express.json({limit:'2kb'}),(req,res)=>res.sendStatus(statusMonitor.ingest(req.body)?204:400));
 app.get('/voice-status',(_req,res)=>res.sendFile(path.join(__dirname,'..','public','voice-status.html')));
 app.use('/api',(req,res)=>{
  const chunks=[];let size=0,aborted=false,cacheable=canCache(req),key=cacheable?apiKey(req):null,cached=key?apiCache.get(key):null;

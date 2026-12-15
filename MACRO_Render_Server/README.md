@@ -26,3 +26,6 @@ are shown separately because an expired or rejected session does not establish a
 The Render instance keeps the latest 100 transitions in data/voice-status.json. For retention
 across Render instance replacements, attach a persistent Render disk and set
 VOICE_STATUS_HISTORY_FILE to an absolute path on that disk.
+
+Transient bot reconnects are excluded from public history. Confirmed unexpected voice room
+terminations and subsequent successful openings are recorded from the host voice archive.
