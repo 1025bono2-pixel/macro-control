@@ -28,7 +28,14 @@ async function publish() {
       const saved = config[key];
       return (Array.isArray(saved) ? saved : saved?.rooms)?.length;
     });
+    const recent = bots.map(bot => ({
+      disconnected: Date.parse(bot.lastDisconnectedAt),
+      reconnected: Date.parse(bot.lastReadyAt)
+    })).filter(event => event.reconnected > event.disconnected)
+      .sort((a,b) => b.disconnected - a.disconnected)[0];
     snapshot = {
+      lastBotDisconnectAt: recent?.disconnected,
+      lastBotReconnectAt: recent?.reconnected,
       bot: bots.some(bot => Object.hasOwn(overrides, bot.key) && overrides[bot.key] === 'suspended') ? 'suspended'
         : bots.some(bot => bot.authRequired) ? 'auth_required'
         : bots.some(bot => !bot.online) ? 'interrupted'

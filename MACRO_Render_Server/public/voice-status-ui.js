@@ -12,19 +12,28 @@ const percent = new Intl.NumberFormat('ko-KR', {maximumFractionDigits: 2});
 const byId = id => document.getElementById(id);
 const button = byId('refresh');
 
-function showMetric(id, status, availability) {
+function formatConnected(ms) {
+  const seconds = Math.floor(ms / 1000);
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds % 3600 / 60);
+  if (hours) return hours + '시간 ' + minutes + '분';
+  if (minutes) return minutes + '분 ' + seconds % 60 + '초';
+  return seconds + '초';
+}
+
+function showMetric(id, status, stability) {
   const [label, tone] = labels[status] || labels.unknown;
   byId(id).textContent = label;
   byId(id).dataset.tone = tone;
-  if (!availability) return;
-  const value = availability.percent;
+  const value = stability?.percent;
   const hasRate = Number.isFinite(value) && value >= 0 && value <= 100;
   const rate = byId(id + '-rate');
   rate.textContent = hasRate ? percent.format(value) : '—';
   rate.nextElementSibling.hidden = !hasRate;
   byId(id + '-gauge').style.setProperty('--rate', hasRate ? value + '%' : '0%');
-  byId(id + '-samples').textContent = availability.checks
-    ? percent.format(availability.checks) + '회 측정' : '측정 대기';
+  byId(id + '-samples').textContent = Number.isFinite(stability?.connectedMs)
+    ? formatConnected(stability.connectedMs) + '째 연결 중'
+    : hasRate ? '연결 중단 상태' : '연결 상태 확인 불가';
 }
 
 function paint(snapshot) {
@@ -37,7 +46,7 @@ function paint(snapshot) {
   } else {
     byId('checked').textContent = '최근 봇 확인 기록 없음';
   }
-  for (const id of ['host', 'bot']) showMetric(id, snapshot[id], snapshot.availability?.[id]);
+  for (const id of ['host', 'bot']) showMetric(id, snapshot[id], snapshot.stability?.[id]);
 }
 
 let pending;
@@ -58,7 +67,7 @@ async function refresh(manual = false) {
     if (pending !== controller) return;
     paint({host:'unknown',bot:'unknown'});
     byId('summary').textContent = '상태 서버에 연결할 수 없습니다';
-    byId('checked').textContent = '가동률은 마지막으로 확인한 값으로 표시됩니다.';
+    byId('checked').textContent = '잠시 후 연결 상태를 다시 확인합니다.';
   } finally {
     if (pending === controller) {
       pending = undefined;

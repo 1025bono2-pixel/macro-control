@@ -23,7 +23,6 @@ The bot account suspension label is for confirmed suspensions. Set the relevant 
 `{"account-key":"suspended"}`. Remove that entry after account recovery. Authentication failures
 are shown separately because an expired or rejected session does not establish a suspension.
 
-The public page displays current health and availability measured in 30-second samples over the
-last 24 hours. Unknown observations are excluded for each component. The counters persist in
-data/voice-availability.json by default. Set VOICE_STATUS_AVAILABILITY_FILE to a path on a
-persistent Render disk to retain measurements across instance replacements.
+The public page shows the current connection condition and continuous observed connection time.
+The stability percentage increases with the current continuous connection and reaches 100% after five minutes. The host publisher sends only aggregate
+bot health and the most recent observed reconnect timestamps.

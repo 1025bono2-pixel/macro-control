@@ -6,9 +6,7 @@ const {WebSocketServer,WebSocket}=require('ws');
 
 const PORT=Number(process.env.PORT||10000);
 const HOST_SECRET=String(process.env.HOST_SECRET||'');
-const {createMonitor,sampleInterval}=require('./voice-status');
-const availabilityFile=process.env.VOICE_STATUS_AVAILABILITY_FILE || (process.env.VOICE_STATUS_HISTORY_FILE && process.env.VOICE_STATUS_HISTORY_FILE+'.availability') || path.join(__dirname,'..','data','voice-availability.json');
-const statusMonitor=createMonitor(availabilityFile);
+const statusMonitor=require('./voice-status').createMonitor();
 const app=express();
 const server=http.createServer(app);
 const wss=new WebSocketServer({noServer:true});
@@ -46,9 +44,7 @@ wss.on('connection',ws=>{
 });
 
 const heartbeat=setInterval(()=>{if(!host||host.readyState!==WebSocket.OPEN)return;if(host.isAlive===false){console.log('[HOST] heartbeat timeout');host.terminate();return}host.isAlive=false;try{host.ping()}catch{}},25000);
-const availabilityTimer=setInterval(()=>statusMonitor.sample(),sampleInterval);
-availabilityTimer.unref();
-server.on('close',()=>{clearInterval(heartbeat);clearInterval(availabilityTimer)});
+server.on('close',()=>clearInterval(heartbeat));
 
 app.get('/health',(_q,r)=>r.json({ok:true,hostConnected:!!(host&&host.readyState===WebSocket.OPEN)}));
 const startupGrace=setTimeout(()=>{if(!host)statusMonitor.observeHost(false)},15000);

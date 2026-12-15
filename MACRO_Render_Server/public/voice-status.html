@@ -5,24 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101a29">
   <title>보이스룸 운영 상태</title>
-  <meta name="description" content="호스팅과 보이스룸 봇의 현재 상태 및 최근 24시간 가동률을 확인하세요.">
+  <meta name="description" content="호스팅과 보이스룸 봇의 현재 연결 안정성을 확인하세요.">
   <link rel="canonical" href="https://macro-control.onrender.com/voice-status">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="ko_KR">
   <meta property="og:title" content="보이스룸 운영 상태">
   <meta property="og:url" content="https://macro-control.onrender.com/voice-status">
-  <meta property="og:description" content="호스팅과 보이스룸 봇의 현재 상태 및 최근 24시간 가동률">
-  <meta property="og:image" content="https://macro-control.onrender.com/voice-status-preview-v3.png">
+  <meta property="og:description" content="호스팅과 보이스룸 봇의 현재 연결 안정성">
+  <meta property="og:image" content="https://macro-control.onrender.com/voice-status-preview-v4.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="보이스룸 운영 상태와 최근 24시간 가동률">
+  <meta property="og:image:alt" content="보이스룸 운영 상태와 현재 연결 안정성">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="보이스룸 운영 상태">
-  <meta name="twitter:description" content="호스팅과 보이스룸 봇의 현재 상태 및 최근 24시간 가동률">
-  <meta name="twitter:image" content="https://macro-control.onrender.com/voice-status-preview-v3.png">
-  <link rel="stylesheet" href="/voice-status.css?v=3">
-  <script src="/voice-status-ui.js?v=3" defer></script>
+  <meta name="twitter:description" content="호스팅과 보이스룸 봇의 현재 연결 안정성">
+  <meta name="twitter:image" content="https://macro-control.onrender.com/voice-status-preview-v4.png">
+  <link rel="stylesheet" href="/voice-status.css?v=4">
+  <script src="/voice-status-ui.js?v=4" defer></script>
 </head>
 <body>
   <main>
@@ -34,24 +34,23 @@
     <section class="overview" id="overview" data-tone="neutral" aria-live="polite">
       <span class="indicator" aria-hidden="true"></span>
       <div><h2 id="summary">상태 확인 중</h2><p id="checked"></p></div>
-      <div class="signal" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     </section>
 
     <section class="availability" aria-labelledby="uptime-heading">
-      <div class="section-title"><h2 id="uptime-heading">가동률</h2><span>최근 24시간</span></div>
+      <div class="section-title"><h2 id="uptime-heading">연결 안정성</h2></div>
       <div class="stats">
         <article class="metric hosting">
           <div class="metric-head"><h3>호스팅</h3><span id="host" class="status">확인 중</span></div>
           <div id="host-gauge" class="gauge"><div class="gauge-value"><strong id="host-rate">—</strong><span hidden>%</span></div></div>
-          <p id="host-samples" class="samples">측정 대기</p>
+          <p id="host-samples" class="samples">연결 상태 확인 중</p>
         </article>
         <article class="metric voice">
           <div class="metric-head"><h3>보이스룸 봇</h3><span id="bot" class="status">확인 중</span></div>
           <div id="bot-gauge" class="gauge"><div class="gauge-value"><strong id="bot-rate">—</strong><span hidden>%</span></div></div>
-          <p id="bot-samples" class="samples">측정 대기</p>
+          <p id="bot-samples" class="samples">연결 상태 확인 중</p>
         </article>
       </div>
-      <p class="measurement">30초마다 측정하며, 상태를 확인할 수 없었던 구간은 가동률 계산에서 제외합니다.</p>
+      <p class="measurement">현재 연속 연결 시간을 기준으로 표시합니다. 5분 이상 끊김 없이 연결되면 100%입니다.</p>
     </section>
   </main>
 </body>
