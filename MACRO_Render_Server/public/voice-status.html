@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10151f">
+  <title>보이스룸 운영 상태 | MACRO</title>
+  <link rel="stylesheet" href="/voice-status.css">
+  <script src="/voice-status-ui.js" defer></script>
+</head>
+<body>
+  <header><div class="shell masthead"><a href="/" class="brand">MACRO</a><a href="/">메인으로 <span aria-hidden="true">↗</span></a></div></header>
+  <main class="shell">
+    <div class="intro"><div><h1>보이스룸 운영 상태</h1><p>호스팅과 보이스룸 봇의 연결 상태를 확인할 수 있습니다.</p></div><button id="refresh" type="button">새로고침</button></div>
+    <section class="overview" id="overview" data-tone="neutral" aria-live="polite">
+      <span class="indicator" aria-hidden="true"></span>
+      <div><h2 id="summary">상태 확인 중</h2><p id="checked">최근 확인 시간 확인 중</p></div>
+    </section>
+    <section class="components" aria-label="서비스별 상태">
+      <article><h2>호스팅</h2><span id="host" class="pill">확인 중</span></article>
+      <article><h2>보이스룸 봇</h2><span id="bot" class="pill">확인 중</span></article>
+    </section>
+    <section class="history" aria-labelledby="history-title">
+      <div class="history-head"><h2 id="history-title">장애 및 복구 이력</h2><span>한국시간</span></div>
+      <p id="empty">이력을 불러오는 중입니다.</p>
+      <ol id="events"></ol>
+    </section>
+  </main>
+</body>
+</html>

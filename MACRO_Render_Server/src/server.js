@@ -6,6 +6,7 @@ const {WebSocketServer,WebSocket}=require('ws');
 
 const PORT=Number(process.env.PORT||10000);
 const HOST_SECRET=String(process.env.HOST_SECRET||'');
+const statusMonitor=require('./voice-status').createMonitor(process.env.VOICE_STATUS_HISTORY_FILE || path.join(__dirname,'..','data','voice-status.json'));
 const app=express();
 const server=http.createServer(app);
 const wss=new WebSocketServer({noServer:true});
@@ -33,19 +34,29 @@ server.on('upgrade',(req,socket,head)=>{
 
 wss.on('connection',ws=>{
   if(host&&host.readyState===WebSocket.OPEN){rejectPending('Host 연결이 교체되었습니다.');host.close(1012,'replaced')}
-  host=ws;ws.isAlive=true;
+  host=ws;ws.isAlive=true;statusMonitor.observeHost(true);
   console.log('[HOST] connected');
   send(ws,{type:'host.ready',version:'2.1'});
   ws.on('pong',()=>{ws.isAlive=true});
   ws.on('message',raw=>{let m;try{m=JSON.parse(String(raw))}catch{return}if(m.requestId&&pending.has(m.requestId)){const p=pending.get(m.requestId);pending.delete(m.requestId);clearTimeout(p.timer);m.ok===false?p.reject(new Error(m.error||'Host error')):p.resolve(m.result)}});
   ws.on('error',e=>console.log('[HOST] socket error:',e.message));
-  ws.on('close',(code,reason)=>{console.log(`[HOST] disconnected code=${code} reason=${String(reason||'')}`);if(host===ws){host=null;rejectPending('총괄 PC Host 연결이 끊겼습니다.')}});
+  ws.on('close',(code,reason)=>{console.log(`[HOST] disconnected code=${code} reason=${String(reason||'')}`);if(host===ws){host=null;statusMonitor.observeHost(false);rejectPending('총괄 PC Host 연결이 끊겼습니다.')}});
 });
 
 const heartbeat=setInterval(()=>{if(!host||host.readyState!==WebSocket.OPEN)return;if(host.isAlive===false){console.log('[HOST] heartbeat timeout');host.terminate();return}host.isAlive=false;try{host.ping()}catch{}},25000);
 server.on('close',()=>clearInterval(heartbeat));
 
 app.get('/health',(_q,r)=>r.json({ok:true,hostConnected:!!(host&&host.readyState===WebSocket.OPEN)}));
+const startupGrace=setTimeout(()=>{if(!host)statusMonitor.observeHost(false)},15000);
+startupGrace.unref();
+app.get('/api/public/voice-status',(_req,res)=>res.set('Cache-Control','no-store').json(statusMonitor.snapshot()));
+app.post('/internal/voice-status',(req,res,next)=>{
+ const supplied=Buffer.from(String(req.headers.authorization||''));
+ const expected=Buffer.from('Bearer '+HOST_SECRET);
+ if(!HOST_SECRET||supplied.length!==expected.length||!crypto.timingSafeEqual(supplied,expected))return res.sendStatus(401);
+ next();
+},express.json({limit:'1kb'}),(req,res)=>res.sendStatus(statusMonitor.ingest(req.body)?204:400));
+app.get('/voice-status',(_req,res)=>res.sendFile(path.join(__dirname,'..','public','voice-status.html')));
 app.use('/api',(req,res)=>{
  const chunks=[];let size=0,aborted=false,cacheable=canCache(req),key=cacheable?apiKey(req):null,cached=key?apiCache.get(key):null;
  if(cached&&Date.now()-cached.at<CACHE_FRESH_MS){res.setHeader('X-MACRO-Cache','HIT');return res.status(cached.status).send(cached.body)}
