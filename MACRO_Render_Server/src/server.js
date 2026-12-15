@@ -56,7 +56,7 @@ app.post('/internal/voice-status',(req,res,next)=>{
  if(!HOST_SECRET||supplied.length!==expected.length||!crypto.timingSafeEqual(supplied,expected))return res.sendStatus(401);
  next();
 },express.json({limit:'2kb'}),(req,res)=>res.sendStatus(statusMonitor.ingest(req.body)?204:400));
-app.get('/voice-status',(_req,res)=>res.sendFile(path.join(__dirname,'..','public','voice-status.html')));
+app.get(['/voice-status','/status/voice-room'],(_req,res)=>res.set('Cache-Control','no-store').sendFile(path.join(__dirname,'..','public','voice-status.html')));
 app.use('/api',(req,res)=>{
  const chunks=[];let size=0,aborted=false,cacheable=canCache(req),key=cacheable?apiKey(req):null,cached=key?apiCache.get(key):null;
  if(cached&&Date.now()-cached.at<CACHE_FRESH_MS){res.setHeader('X-MACRO-Cache','HIT');return res.status(cached.status).send(cached.body)}
